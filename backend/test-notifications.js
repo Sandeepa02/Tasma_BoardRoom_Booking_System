@@ -6,6 +6,8 @@ const {
     dispatchBookingEmails
 } = require('./config/email');
 const Booking = require('./models/Booking');
+const fs = require('fs');
+const path = require('path');
 
 async function runTests() {
     console.log('====================================================');
@@ -35,19 +37,17 @@ async function runTests() {
     assert(Boolean(process.env.EMAIL_PASS), 'EMAIL_PASS is defined in .env');
 
     // ----------------------------------------------------
-    // Test 3: Booking Model Schema Verification
+    // Test 3: Booking Model / MySQL Table Verification
     // ----------------------------------------------------
-    console.log('\n▶ Test Suite 2: Booking Schema Fields');
-    const bookingSchemaPaths = Booking.schema.paths;
-    assert(Boolean(bookingSchemaPaths['purpose']), 'Booking schema includes purpose field');
-    assert(Boolean(bookingSchemaPaths['adminEmailStatus']), 'Booking schema includes adminEmailStatus field');
-    assert(Boolean(bookingSchemaPaths['userEmailStatus']), 'Booking schema includes userEmailStatus field');
-    assert(
-        bookingSchemaPaths['adminEmailStatus'].enumValues &&
-        bookingSchemaPaths['adminEmailStatus'].enumValues.includes('sent') &&
-        bookingSchemaPaths['adminEmailStatus'].enumValues.includes('failed'),
-        'adminEmailStatus enum includes sent and failed'
-    );
+    console.log('\n▶ Test Suite 2: Booking Model & DB Fields');
+    assert(typeof Booking.create === 'function', 'Booking module exports create()');
+    assert(typeof Booking.updateEmailStatuses === 'function', 'Booking module exports updateEmailStatuses()');
+    assert(typeof Booking.listAll === 'function', 'Booking module exports listAll()');
+    assert(typeof Booking.cancelById === 'function', 'Booking module exports cancelById()');
+    const dbSource = fs.readFileSync(path.join(__dirname, 'config/db.js'), 'utf8');
+    assert(dbSource.includes('purpose VARCHAR'), 'Bookings table defines purpose field');
+    assert(dbSource.includes("adminEmailStatus ENUM('pending', 'sent', 'failed')"), 'Bookings table defines adminEmailStatus enum (pending/sent/failed)');
+    assert(dbSource.includes("userEmailStatus ENUM('pending', 'sent', 'failed')"), 'Bookings table defines userEmailStatus enum (pending/sent/failed)');
 
     // ----------------------------------------------------
     // Test 4: Email Content & Field Integrity

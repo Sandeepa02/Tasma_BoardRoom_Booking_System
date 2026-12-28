@@ -85,6 +85,29 @@ The server will start at **`http://localhost:5000`** and automatically:
 - Seed default accounts (`admin@tasmagroup.com`, `john@company.com`)
 - Serve the booking portal and API
 
+### 3. Publish on the office network / WAN
+
+The production address for this deployment is **`http://124.43.199.74:5000`**
+(`124.43.199.76:5000` is the alternate inbound static IP recorded for the Visit
+Tracker). Three changes are needed:
+
+1. **Listen on all interfaces** - set `HOST=0.0.0.0` and `PORT=5000` in `.env`;
+   `backend/server.js` reads both values.
+2. **Open Windows Firewall** - run an elevated PowerShell:
+   ```powershell
+   .\deploy\open-wan-firewall.ps1 -Port 5000
+   ```
+3. **Forward the router port** - `WAN TCP 5000 -> 192.168.1.26:5000` on the
+   router that owns the public IP.
+
+Install the app as the `TasmaBoardRoom` Windows service with:
+```powershell
+.\deploy\install-service.ps1 -OpenFirewall
+```
+
+Full runbook: [`deploy/README.md`](deploy/README.md). Direct HTTP is
+unencrypted; see the security notes there before exposing real company data.
+
 ## 📁 Project structure
 
 ```text
@@ -116,7 +139,8 @@ Tasma_BoardRoom_Booking_System/
 │   ├── seed.js           # Initial database seeder
 │   ├── create-admin.js   # Administrator setup script
 │   ├── config/
-│   │   └── db.js         # Mongoose connection
+│   │   ├── db.js         # MySQL connection
+│   │   └── departments.js # Canonical department names & aliases
 │   ├── models/
 │   │   ├── User.js       # User schema
 │   │   └── Booking.js    # Booking schema
@@ -124,6 +148,10 @@ Tasma_BoardRoom_Booking_System/
 │       ├── authRoutes.js    # Login & authentication
 │       ├── userRoutes.js    # User management & approvals
 │       └── bookingRoutes.js # Boardroom reservations
+├── deploy/
+│   ├── README.md            # Server / WAN deployment runbook
+│   ├── install-service.ps1  # NSSM Windows service installer
+│   └── open-wan-firewall.ps1 # Windows Firewall rule for TCP 5000
 └── README.md
 ```
 

@@ -10,12 +10,12 @@ router.post('/login', async (req, res) => {
             return res.status(400).json({ error: 'Email and password are required.' });
         }
 
-        const user = await User.findOne({ email: email.trim().toLowerCase() });
+        const user = await User.findByEmail(email);
         if (!user) {
             return res.status(401).json({ error: 'Invalid email or password.' });
         }
 
-        const isMatch = await user.comparePassword(password);
+        const isMatch = await User.comparePassword(password, user.password);
         if (!isMatch) {
             return res.status(401).json({ error: 'Invalid email or password.' });
         }
@@ -26,9 +26,8 @@ router.post('/login', async (req, res) => {
         }
 
         // Auto-upgrade legacy plaintext password to bcrypt hash on successful login
-        if (!user.password.startsWith('$2a$') && !user.password.startsWith('$2b$')) {
-            user.password = password;
-            await user.save();
+        if (!User.isBcryptHash(user.password)) {
+            await User.updateById(user.id, { password });
         }
 
         if (user.status === 'pending') {
@@ -59,8 +58,8 @@ router.post('/login', async (req, res) => {
 // GET /api/auth/status - check system status & whether admin exists
 router.get('/status', async (req, res) => {
     try {
-        const adminCount = await User.countDocuments({ role: 'admin' });
-        const userCount = await User.countDocuments();
+        const adminCount = await User.count({ role: 'admin' });
+        const userCount = await User.count();
         res.json({
             hasAdmin: adminCount > 0,
             adminCount,
@@ -76,7 +75,7 @@ router.post('/setup-admin', async (req, res) => {
     try {
         const { email, password, fullName, empId, department, secret } = req.body;
 
-        const adminCount = await User.countDocuments({ role: 'admin' });
+        const adminCount = await User.count({ role: 'admin' });
         const configuredSecret = process.env.ADMIN_SETUP_SECRET;
 
         // If admin already exists, require the configured secret key
@@ -91,18 +90,19 @@ router.post('/setup-admin', async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
-        let adminUser = await User.findOne({ email: normalizedEmail });
+        let adminUser = await User.findByEmail(normalizedEmail);
 
         if (adminUser) {
-            adminUser.password = password;
-            adminUser.role = 'admin';
-            adminUser.status = 'approved';
-            if (fullName) adminUser.fullName = fullName;
-            if (empId) adminUser.empId = empId;
-            if (department) adminUser.department = department;
-            await adminUser.save();
+            adminUser = await User.updateById(adminUser.id, {
+                password,
+                role: 'admin',
+                status: 'approved',
+                fullName: fullName ? fullName.trim() : adminUser.fullName,
+                empId: empId ? empId.trim() : adminUser.empId,
+                department: department || adminUser.department
+            });
         } else {
-            adminUser = new User({
+            adminUser = await User.create({
                 id: 'USR-ADMIN-' + Date.now(),
                 email: normalizedEmail,
                 password,
@@ -112,7 +112,6 @@ router.post('/setup-admin', async (req, res) => {
                 role: 'admin',
                 status: 'approved'
             });
-            await adminUser.save();
         }
 
         res.status(201).json({

@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TASMA Group - Boardroom Booking System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        tasma: {
+                            navy: '#001C71',
+                            navyHover: '#001556',
+                            navyDark: '#071233',
+                            orange: '#F57A00',
+                            orangeHover: '#D46800',
+                            orangeLight: '#FFF4EB',
+                            bgLight: '#F8FAFC'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- QRCode.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- jsPDF Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #334155; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+        .solid-card {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+        }
+        .dark .solid-card {
+            background-color: #0F172A;
+            border: 1px solid #1E293B;
+        }
+
+        @media print {
+            body * { visibility: hidden; }
+            #printableConfirmation, #printableConfirmation * { visibility: visible; }
+            #printableConfirmation { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Global Modal Overlay -->
+    <div id="globalModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4 animate-fade-in">
+        <div id="modalContent" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden transform transition-all">
+        </div>
+    </div>
+
+    <!-- SECTION 1: AUTHENTICATION PAGE -->
+    <div id="authSection" class="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-100 dark:bg-slate-950 text-slate-800">
+        <div class="w-full max-w-md relative z-10 my-auto">
+            <!-- Tasma Corporate Logo Header -->
+            <div class="text-center mb-6 flex flex-col items-center">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-3 inline-block">
+                    <img src="Tasma-Group logo.png" alt="TASMA GROUP Logo" class="h-16 object-contain" onerror="this.src='https://placehold.co/240x80/001C71/ffffff?text=TASMA+GROUP'">
+                </div>
+                <h1 class="text-xl font-bold tracking-tight text-tasma-navy dark:text-white">Boardroom Booking System</h1>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Enterprise Space & Meeting Management</p>
+            </div>
+
+            <!-- Auth Card -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg p-6 sm:p-8">
+                <!-- Auth Switcher Tabs -->
+                <div class="flex rounded-xl bg-slate-100 dark:bg-slate-950 p-1 mb-6 border border-slate-200 dark:border-slate-800">
+                    <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-white bg-tasma-navy shadow-sm">Employee Sign In</button>
+                    <button id="tabRegisterBtn" onclick="switchAuthTab('register')" class="flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900">Register Account</button>
+                    <button id="tabAdminBtn" onclick="switchAuthTab('admin')" class="flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900">Admin Portal</button>
+                </div>
+
+                <!-- LOGIN FORM -->
+                <form id="loginForm" onsubmit="handleLogin(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">Work Email</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-envelope absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <input type="email" id="loginEmail" value="john@company.com" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-tasma-navy" placeholder="name@tasmagroup.com">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-lock absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <input type="password" id="loginPassword" value="password123" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-tasma-navy" placeholder="••••••••">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full mt-2 py-3 px-4 bg-tasma-navy hover:bg-tasma-navyHover text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+                        <span>Sign In as Employee</span>
+                        <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </button>
+
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-center space-y-1">
+                        <p class="text-xs text-slate-500">Approved Demo: <span class="text-tasma-navy dark:text-tasma-orange font-mono font-bold">john@company.com</span> / <span class="font-mono">password123</span></p>
+                        <p class="text-[11px] text-slate-400">Pending Demo: <span class="font-mono font-bold">sarah@company.com</span></p>
+                    </div>
+                </form>
+
+                <!-- REGISTER FORM -->
+                <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-3.5 hidden">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Full Name</label>
+                        <input type="text" id="regFullName" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none" placeholder="e.g. David Miller">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Employee ID</label>
+                            <input type="text" id="regEmpId" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none" placeholder="EMP-1024">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Department</label>
+                            <select id="regDept" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none">
+                                <option value="Admin">Admin</option>
+                                        <option value="Payroll">Payroll</option>
+                                        <option value="Marketing">Marketing</option>
+                                        <option value="Credit">Credit</option>
+                                        <option value="HR">HR</option>
+                                        <option value="Operations">Operations</option>
+                                        <option value="Finance">Finance</option>
+                                        <option value="Procurement">Procurement</option>
+                                        <option value="Logistic">Logistic</option>
+                                        <option value="Global">Global</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Work Email</label>
+                        <input type="email" id="regEmail" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none" placeholder="david@tasmagroup.com">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Password</label>
+                            <input type="password" id="regPassword" minlength="6" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none" placeholder="Min 6 chars">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">Confirm Password</label>
+                            <input type="password" id="regConfirmPassword" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none" placeholder="Repeat">
+                        </div>
+                    </div>
+
+                    <div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                        <i class="fa-solid fa-shield-halved text-tasma-orange mt-0.5"></i>
+                        <span><strong>Policy Notice:</strong> Account requires Admin approval. Each department is limited to a maximum of 3 members.</span>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 bg-tasma-orange hover:bg-tasma-orangeHover text-white font-semibold rounded-xl shadow-sm transition-all text-sm">
+                        Submit Account for Approval
+                    </button>
+                </form>
+
+                <!-- ADMIN LOGIN FORM -->
+                <form id="adminForm" onsubmit="handleAdminLogin(event)" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">Admin Username / Email</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-user-shield absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <input type="email" id="adminEmail" value="admin@tasmagroup.com" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy" placeholder="admin@tasmagroup.com">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1.5">Admin Key Password</label>
+                        <div class="relative">
+                            <i class="fa-solid fa-key absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                            <input type="password" id="adminPassword" value="admin123" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-tasma-navy" placeholder="••••••••">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 px-4 bg-tasma-orange hover:bg-tasma-orangeHover text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-lock"></i>
+                        <span>Access Administrator Portal</span>
+                    </button>
+
+                    <div class="pt-3 border-t border-slate-200 dark:border-slate-800 text-center">
+                        <p class="text-xs text-slate-500">Default Admin Credentials: <span class="text-tasma-navy dark:text-tasma-orange font-mono font-bold">admin@tasmagroup.com</span> / <span class="font-mono">admin123</span></p>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- AUTH FOOTER SIGNATURE -->
+        <footer class="mt-auto pt-6 pb-2 text-center text-xs text-slate-500 dark:text-slate-400 font-medium">
+            <p>© 2026 TASMA Group Boardroom Booking System</p>
+            <p class="text-[11px] text-tasma-navy dark:text-tasma-orange font-semibold mt-1">© Suraj Sandeepa |Pathum Liyanage - IT Department Tasma Group</p>
+        </footer>
+    </div>
+
+    <!-- SECTION 2: MAIN APPLICATION DASHBOARD -->
+    <div id="appSection" class="hidden min-h-screen flex flex-col md:flex-row bg-slate-50 dark:bg-slate-950">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed md:static inset-y-0 left-0 z-40 w-64 bg-tasma-navyDark text-slate-300 flex flex-col transition-transform duration-300 transform -translate-x-full md:translate-x-0 border-r border-slate-800">
+            <!-- Sidebar Header -->
+            <div class="h-20 flex items-center justify-between px-5 border-b border-slate-800 bg-slate-900">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white p-2 rounded-xl shadow-sm">
+                        <img src="Tasma-Group logo.png" alt="TASMA Group" class="h-8 object-contain" onerror="this.src='https://placehold.co/120x40/001C71/ffffff?text=TASMA'">
+                    </div>
+                    <div>
+                        <span class="font-extrabold text-white tracking-tight text-sm block">TASMA GROUP</span>
+                        <span class="text-[10px] text-tasma-orange font-semibold" id="portalRoleBadge">Boardroom Booking</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="md:hidden text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="flex-1 px-4 py-6 space-y-1 overflow-y-auto">
+                <a href="#" onclick="switchNav('dashboard')" id="nav-dashboard" class="nav-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all text-white bg-tasma-navy shadow-sm">
+                    <i class="fa-solid fa-chart-pie w-5"></i>
+                    <span>Dashboard & Booking</span>
+                </a>
+                <a href="#" onclick="switchNav('my-bookings')" id="nav-my-bookings" class="nav-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all hover:text-white hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-calendar-check w-5"></i>
+                    <span>My Bookings</span>
+                    <span id="navBookingCount" class="ml-auto bg-slate-800 text-slate-300 text-xs px-2 py-0.5 rounded-full border border-slate-700">0</span>
+                </a>
+                <a href="#" onclick="switchNav('profile')" id="nav-profile" class="nav-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all hover:text-white hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-user-gear w-5"></i>
+                    <span>User Profile</span>
+                </a>
+                <a href="#" onclick="switchNav('admin-panel')" id="nav-admin-panel" class="nav-item hidden items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all hover:text-white hover:bg-slate-800 text-slate-400">
+                    <i class="fa-solid fa-user-check w-5 text-tasma-orange"></i>
+                    <span>Account Approvals</span>
+                    <span id="navPendingCount" class="ml-auto bg-tasma-orange text-white text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+                </a>
+            </nav>
+
+            <!-- User Info Sidebar Badge -->
+            <div class="p-4 border-t border-slate-800 bg-slate-900">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-tasma-orange flex items-center justify-center text-white font-bold text-sm shadow-sm" id="sidebarAvatar">
+                        JS
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-semibold text-white truncate" id="sidebarUserName">John Silva</p>
+                        <p class="text-xs text-slate-400 truncate" id="sidebarUserDept">EMP001 • Executive</p>
+                    </div>
+                    <button onclick="logout()" title="Logout" class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-slate-800 transition-all">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+                    <h2 id="pageTitle" class="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Boardroom Reservation</h2>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleTheme()" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all">
+                        <i class="fa-solid fa-moon dark:hidden"></i>
+                        <i class="fa-solid fa-sun hidden dark:block text-amber-400"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Main Dynamic Container -->
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+
+                <!-- VIEW 1: DASHBOARD & BOOKING -->
+                <div id="view-dashboard" class="space-y-6 animate-fade-in">
+                    
+                    <!-- Boardroom Cards -->
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white">1. Select Corporate Boardroom</h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Choose meeting space location according to capacity & audio/video specs</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <!-- Main Boardroom Card -->
+                            <div id="card-main-boardroom" onclick="selectBoardroom('Main Boardroom')" class="solid-card rounded-2xl p-5 border-2 transition-all cursor-pointer relative overflow-hidden group hover:shadow-md border-tasma-navy ring-2 ring-tasma-navy/10 bg-white dark:bg-slate-900">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-12 h-12 rounded-xl bg-tasma-navy text-white flex items-center justify-center font-bold text-xl shadow-sm">
+                                            <i class="fa-solid fa-users-rectangle"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-bold text-slate-900 dark:text-white text-base">Main Boardroom</h4>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400">4th Floor • Tasma HQ West Wing</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1.5">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Available
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2 py-3 my-2 border-y border-slate-200 dark:border-slate-800 text-xs">
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Capacity</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">16 Seats</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Display</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">Dual 4K TV</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Tech Spec</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">Telepresence</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
+                                    <span class="flex items-center gap-1"><i class="fa-solid fa-wifi text-slate-400"></i> Fiber High-Speed Internet</span>
+                                    <span class="text-tasma-orange font-bold flex items-center gap-1 group-hover:translate-x-1 transition-transform">Selected <i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+                                </div>
+                            </div>
+
+                            <!-- Global Boardroom Card -->
+                            <div id="card-global-boardroom" onclick="selectBoardroom('Global Boardroom')" class="solid-card rounded-2xl p-5 border-2 border-transparent transition-all cursor-pointer relative overflow-hidden group hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700">
+                                <div class="flex justify-between items-start mb-3">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-12 h-12 rounded-xl bg-slate-800 text-tasma-orange flex items-center justify-center font-bold text-xl shadow-sm">
+                                            <i class="fa-solid fa-globe"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-bold text-slate-900 dark:text-white text-base">Global Boardroom</h4>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400">6th Floor • Executive Tower</p>
+                                        </div>
+                                    </div>
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 flex items-center gap-1.5">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Available
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-3 gap-2 py-3 my-2 border-y border-slate-200 dark:border-slate-800 text-xs">
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Capacity</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">24 Seats</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Display</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">Video Wall</span>
+                                    </div>
+                                    <div>
+                                        <span class="text-slate-400 block text-[10px] uppercase font-semibold">Tech Spec</span>
+                                        <span class="font-bold text-slate-700 dark:text-slate-200">Smart Mic Array</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1">
+                                    <span class="flex items-center gap-1"><i class="fa-solid fa-video text-slate-400"></i> International Conference Suite</span>
+                                    <span class="text-slate-400 font-semibold flex items-center gap-1 group-hover:translate-x-1 transition-transform">Click to Select <i class="fa-solid fa-chevron-right text-[10px]"></i></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Calendar & Time Slot Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        
+                        <!-- CALENDAR WIDGET -->
+                        <div class="lg:col-span-5 solid-card rounded-2xl p-5 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                        <i class="fa-solid fa-calendar-days text-tasma-orange"></i>
+                                        <span>2. Choose Date</span>
+                                    </h3>
+                                    <button onclick="selectToday()" class="text-xs text-tasma-orange font-bold hover:underline">Today</button>
+                                </div>
+
+                                <div class="flex items-center justify-between bg-slate-100 dark:bg-slate-800 p-2 rounded-xl mb-4 border border-slate-200 dark:border-slate-700">
+                                    <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+                                        <i class="fa-solid fa-chevron-left text-xs"></i>
+                                    </button>
+                                    <span id="calendarMonthYear" class="text-sm font-bold text-slate-800 dark:text-white">September 2026</span>
+                                    <button onclick="changeMonth(1)" class="p-1.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+                                        <i class="fa-solid fa-chevron-right text-xs"></i>
+                                    </button>
+                                </div>
+
+                                <div class="grid grid-cols-7 gap-1 text-center mb-2">
+                                    <span class="text-[11px] font-semibold text-slate-400">Su</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Mo</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Tu</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">We</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Th</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Fr</span>
+                                    <span class="text-[11px] font-semibold text-slate-400">Sa</span>
+                                </div>
+
+                                <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center text-sm font-medium">
+                                </div>
+                            </div>
+
+                            <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-3 text-[11px] text-slate-500">
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-tasma-orange"></span> Selected</span>
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Fully Free</span>
+                                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Reserved</span>
+                            </div>
+                        </div>
+
+                        <!-- TIME SLOT PICKER -->
+                        <div class="lg:col-span-7 solid-card rounded-2xl p-5 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                            <i class="fa-solid fa-clock text-tasma-navy"></i>
+                                            <span>3. Select Time Slot (1 Hour)</span>
+                                        </h3>
+                                        <p id="selectedDateDisplayLabel" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Selected: September 25, 2026</p>
+                                    </div>
+                                    <span class="text-xs px-2.5 py-1 rounded-lg bg-tasma-navy text-white font-mono font-bold shadow-sm" id="activeBoardroomTag">
+                                        Main Boardroom
+                                    </span>
+                                </div>
+
+                                <div id="timeSlotsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                </div>
+                            </div>
+
+                            <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                <div class="w-full sm:w-auto">
+                                    <span class="text-xs text-slate-400 block uppercase font-semibold">Selected Time Slot</span>
+                                    <span id="selectedSlotSummary" class="text-sm font-bold text-slate-800 dark:text-white">None Selected</span>
+                                </div>
+
+                                <button id="btnProceedBooking" onclick="openBookingConfirmationModal()" disabled class="w-full sm:w-auto px-6 py-2.5 bg-tasma-orange hover:bg-tasma-orangeHover disabled:opacity-40 text-white font-bold text-sm rounded-xl shadow-sm transition-all flex items-center justify-center gap-2">
+                                    <span>Proceed to Confirmation</span>
+                                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 2: MY BOOKINGS -->
+                <div id="view-my-bookings" class="hidden space-y-6 animate-fade-in">
+                    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-white">My Boardroom Reservations</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">View, download PDF passes, or cancel active upcoming bookings</p>
+                        </div>
+                        
+                        <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <div class="relative flex-1 sm:w-64">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
+                                <input type="text" id="bookingSearchInput" oninput="renderMyBookingsTable()" placeholder="Search Token or Boardroom..." class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-tasma-navy focus:outline-none">
+                            </div>
+                            <select id="bookingStatusFilter" onchange="renderMyBookingsTable()" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-700 dark:text-slate-300 focus:ring-2 focus:ring-tasma-navy focus:outline-none">
+                                <option value="ALL">All Status</option>
+                                <option value="Confirmed">Confirmed</option>
+                                <option value="Cancelled">Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="solid-card rounded-2xl overflow-hidden shadow-sm">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                                <thead class="bg-slate-100 dark:bg-slate-800 uppercase text-[10px] font-bold text-slate-500 tracking-wider border-b border-slate-200 dark:border-slate-800">
+                                    <tr>
+                                        <th class="px-5 py-3.5">Booking Token</th>
+                                        <th class="px-5 py-3.5">Boardroom</th>
+                                        <th class="px-5 py-3.5">Date & Time</th>
+                                        <th class="px-5 py-3.5">Created Date</th>
+                                        <th class="px-5 py-3.5">Status</th>
+                                        <th class="px-5 py-3.5 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="myBookingsTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                </tbody>
+                            </table>
+                        </div>
+                        <div id="emptyBookingsState" class="hidden p-12 text-center">
+                            <p class="text-sm font-semibold text-slate-700 dark:text-slate-300">No Reservations Found</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 3: USER PROFILE -->
+                <div id="view-profile" class="hidden space-y-6 animate-fade-in max-w-2xl">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Employee Profile Settings</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Manage your Tasma Group account information</p>
+                    </div>
+
+                    <div class="solid-card rounded-2xl p-6 space-y-6">
+                        <div class="flex items-center gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+                            <div class="w-16 h-16 rounded-2xl bg-tasma-navy text-white flex items-center justify-center text-xl font-bold shadow-sm" id="profileBigAvatar">
+                                JS
+                            </div>
+                            <div>
+                                <h4 class="text-base font-bold text-slate-900 dark:text-white" id="profileDisplayName">John Silva</h4>
+                                <span class="inline-block px-2.5 py-0.5 rounded-md bg-tasma-orangeLight text-tasma-orange font-mono text-xs font-bold mt-1" id="profileEmpTag">EMP001</span>
+                            </div>
+                        </div>
+
+                        <form id="profileForm" onsubmit="handleSaveProfile(event)" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Employee ID (Locked)</label>
+                                    <input type="text" id="profileEmpId" disabled class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-500 cursor-not-allowed">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Department</label>
+                                    <input type="text" id="profileDept" disabled class="w-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-500 cursor-not-allowed">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Full Name</label>
+                                <input type="text" id="profileFullName" required class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none">
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Work Email</label>
+                                <input type="email" id="profileEmail" required class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-800 dark:text-white focus:ring-2 focus:ring-tasma-navy focus:outline-none">
+                            </div>
+
+                            <div class="pt-4 flex justify-end">
+                                <button type="submit" class="px-5 py-2.5 bg-tasma-orange hover:bg-tasma-orangeHover text-white font-bold text-xs rounded-xl shadow-sm transition-all">
+                                    Save Profile Updates
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- VIEW 4: ADMIN APPROVAL PANEL -->
+                <div id="view-admin-panel" class="hidden space-y-6 animate-fade-in">
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Admin Portal - User Registrations & Department Quotas</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Approve pending employee accounts and monitor max 3 user limits per department</p>
+                    </div>
+
+                    <!-- Department Members Summary Bar -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="departmentStatsContainer">
+                    </div>
+
+                    <div class="solid-card rounded-2xl overflow-hidden shadow-sm">
+                        <div class="p-4 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Pending & Registered Accounts</h4>
+                            <span class="text-xs text-slate-500">Each department max capacity: <strong>3 users</strong></span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                                <thead class="bg-slate-50 dark:bg-slate-900 uppercase text-[10px] font-bold text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <tr>
+                                        <th class="px-5 py-3">Employee</th>
+                                        <th class="px-5 py-3">ID / Email</th>
+                                        <th class="px-5 py-3">Department</th>
+                                        <th class="px-5 py-3">Quota Status</th>
+                                        <th class="px-5 py-3">Account Status</th>
+                                        <th class="px-5 py-3 text-right">Admin Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminUsersTableBody" class="divide-y divide-slate-200 dark:divide-slate-800">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+
+            <!-- APP FOOTER SIGNATURE -->
+            <footer class="mt-auto py-4 px-6 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
+                <p>© 2026 TASMA Group Boardroom Reservation Portal</p>
+                <p class="text-[11px] text-tasma-navy dark:text-tasma-orange font-semibold mt-0.5">© Suraj Sandeepa | Pathum Liyanage - IT Department Tasma Group</p>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        /* ==========================================================================
+           DATA & STORAGE SETUP
+           ========================================================================== */
+        const STORAGE_USERS_KEY = 'tasma_br_users_v4';
+        const STORAGE_BOOKINGS_KEY = 'tasma_br_bookings_v4';
+        const STORAGE_SESSION_KEY = 'tasma_br_session_v4';
+
+        const defaultUsers = [
+            {
+                id: 'USR-001',
+                email: 'john@company.com',
+                password: 'password123',
+                fullName: 'John Silva',
+                empId: 'EMP001',
+                department: 'Executive',
+                role: 'employee',
+                status: 'approved'
+            },
+            {
+                id: 'USR-002',
+                email: 'sarah@company.com',
+                password: 'password123',
+                fullName: 'Sarah Jenkins',
+                empId: 'EMP002',
+                department: 'Engineering',
+                role: 'employee',
+                status: 'pending'
+            },
+            {
+                id: 'USR-ADMIN',
+                email: 'admin@tasmagroup.com',
+                password: 'admin123',
+                fullName: 'System Administrator',
+                empId: 'ADM-001',
+                department: 'IT Department',
+                role: 'admin',
+                status: 'approved'
+            }
+        ];
+
+        const defaultBookings = [
+            {
+                id: 'BK-1001',
+                token: 'BR-20260925-MB-A7F92K',
+                userId: 'USR-001',
+                userName: 'John Silva',
+                empId: 'EMP001',
+                email: 'john@company.com',
+                boardroom: 'Main Boardroom',
+                date: '2026-09-25',
+                startTime: '09:00 AM',
+                endTime: '10:00 AM',
+                createdAt: '2026-09-20 10:15 AM',
+                status: 'Confirmed'
+            }
+        ];
+
+        let currentUser = null;
+        let selectedBoardroom = 'Main Boardroom';
+        let selectedDate = '2026-09-25';
+        let selectedTimeSlot = null;
+        let currentCalendarDate = new Date(2026, 8, 1);
+
+        const timeSlotsList = [
+            { start: '08:00 AM', end: '09:00 AM', label: '8:00 AM – 9:00 AM' },
+            { start: '09:00 AM', end: '10:00 AM', label: '9:00 AM – 10:00 AM' },
+            { start: '10:00 AM', end: '11:00 AM', label: '10:00 AM – 11:00 AM' },
+            { start: '11:00 AM', end: '12:00 PM', label: '11:00 AM – 12:00 PM' },
+            { start: '12:00 PM', end: '01:00 PM', label: '12:00 PM – 1:00 PM' },
+            { start: '01:00 PM', end: '02:00 PM', label: '1:00 PM – 2:00 PM' },
+            { start: '02:00 PM', end: '03:00 PM', label: '2:00 PM – 3:00 PM' },
+            { start: '03:00 PM', end: '04:00 PM', label: '3:00 PM – 4:00 PM' },
+            { start: '04:00 PM', end: '05:00 PM', label: '4:00 PM – 5:00 PM' },
+            { start: '05:00 PM', end: '06:00 PM', label: '5:00 PM – 6:00 PM' }
+        ];
+
+        function initStorage() {
+            if (!localStorage.getItem(STORAGE_USERS_KEY)) {
+                localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(defaultUsers));
+            }
+            if (!localStorage.getItem(STORAGE_BOOKINGS_KEY)) {
+                localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(defaultBookings));
+            }
+        }
+
+        function getUsers() {
+            return JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
+        }
+
+        function saveUsers(users) {
+            localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+        }
+
+        function getBookings() {
+            return JSON.parse(localStorage.getItem(STORAGE_BOOKINGS_KEY) || '[]');
+        }
+
+        function saveBookings(bookings) {
+            localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(bookings));
+        }
+
+        /* Check count of approved users per dept */
+        function getDeptUserCount(deptName) {
+            const users = getUsers();
+            return users.filter(u => u.department === deptName && u.status === 'approved').length;
+        }
+
+        /* ==========================================================================
+           AUTHENTICATION & TAB SWITCHING
+           ========================================================================== */
+        function switchAuthTab(tab) {
+            const loginForm = document.getElementById('loginForm');
+            const regForm = document.getElementById('registerForm');
+            const adminForm = document.getElementById('adminForm');
+
+            const tabLoginBtn = document.getElementById('tabLoginBtn');
+            const tabRegBtn = document.getElementById('tabRegisterBtn');
+            const tabAdminBtn = document.getElementById('tabAdminBtn');
+
+            loginForm.classList.add('hidden');
+            regForm.classList.add('hidden');
+            adminForm.classList.add('hidden');
+
+            tabLoginBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900";
+            tabRegBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900";
+            tabAdminBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900";
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                tabLoginBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-white bg-tasma-navy shadow-sm";
+            } else if (tab === 'register') {
+                regForm.classList.remove('hidden');
+                tabRegBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-white bg-tasma-navy shadow-sm";
+            } else if (tab === 'admin') {
+                adminForm.classList.remove('hidden');
+                tabAdminBtn.className = "flex-1 py-2 text-xs font-semibold rounded-lg transition-all text-white bg-tasma-orange shadow-sm";
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+            const password = document.getElementById('loginPassword').value;
+
+            const users = getUsers();
+            const user = users.find(u => u.email.toLowerCase() === email && u.password === password);
+
+            if (!user) {
+                showToast('Invalid email or password.', 'error');
+                return;
+            }
+
+            if (user.status === 'pending') {
+                showToast('Account pending admin approval. Please contact system admin.', 'error');
+                return;
+            }
+
+            if (user.status === 'rejected') {
+                showToast('Account registration request was rejected by admin.', 'error');
+                return;
+            }
+
+            currentUser = user;
+            localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(user));
+            showToast(`Welcome back, ${user.fullName}!`, 'success');
+            launchApp();
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('adminEmail').value.trim().toLowerCase();
+            const password = document.getElementById('adminPassword').value;
+
+            const users = getUsers();
+            const admin = users.find(u => u.email.toLowerCase() === email && u.password === password && u.role === 'admin');
+
+            if (admin) {
+                currentUser = admin;
+                localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(admin));
+                showToast('Admin Portal Access Granted', 'success');
+                launchApp();
+            } else {
+                showToast('Invalid Admin Credentials.', 'error');
+            }
+        }
+
+        function handleRegister(e) {
+            e.preventDefault();
+            const fullName = document.getElementById('regFullName').value.trim();
+            const empId = document.getElementById('regEmpId').value.trim();
+            const email = document.getElementById('regEmail').value.trim().toLowerCase();
+            const password = document.getElementById('regPassword').value;
+            const confirmPassword = document.getElementById('regConfirmPassword').value;
+            const department = document.getElementById('regDept').value;
+
+            if (password !== confirmPassword) {
+                showToast('Passwords do not match.', 'error');
+                return;
+            }
+
+            const users = getUsers();
+            if (users.some(u => u.email.toLowerCase() === email)) {
+                showToast('Email address is already registered.', 'error');
+                return;
+            }
+
+            // Check department limit (Max 3)
+            const currentDeptApproved = getDeptUserCount(department);
+            if (currentDeptApproved >= 3) {
+                showToast(`Department '${department}' has reached maximum 3 registered members.`, 'error');
+                return;
+            }
+
+            const newUser = {
+                id: 'USR-' + Date.now(),
+                fullName,
+                empId,
+                email,
+                password,
+                department,
+                role: 'employee',
+                status: 'pending'
+            };
+
+            users.push(newUser);
+            saveUsers(users);
+
+            showToast('Registration submitted! Awaiting Admin approval.', 'info');
+            switchAuthTab('login');
+        }
+
+        function logout() {
+            localStorage.removeItem(STORAGE_SESSION_KEY);
+            currentUser = null;
+            document.getElementById('appSection').classList.add('hidden');
+            document.getElementById('authSection').classList.remove('hidden');
+            showToast('Logged out of TASMA Portal.', 'info');
+        }
+
+        /* ==========================================================================
+           APP INITIALIZATION & NAVIGATION
+           ========================================================================== */
+        function launchApp() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('appSection').classList.remove('hidden');
+
+            const initials = currentUser.fullName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+            document.getElementById('sidebarAvatar').innerText = initials;
+            document.getElementById('sidebarUserName').innerText = currentUser.fullName;
+            document.getElementById('sidebarUserDept').innerText = `${currentUser.empId} • ${currentUser.department}`;
+
+            document.getElementById('profileBigAvatar').innerText = initials;
+            document.getElementById('profileDisplayName').innerText = currentUser.fullName;
+            document.getElementById('profileEmpTag').innerText = currentUser.empId;
+            document.getElementById('profileEmpId').value = currentUser.empId;
+            document.getElementById('profileDept').value = currentUser.department;
+            document.getElementById('profileFullName').value = currentUser.fullName;
+            document.getElementById('profileEmail').value = currentUser.email;
+
+            const adminNavItem = document.getElementById('nav-admin-panel');
+            if (currentUser.role === 'admin') {
+                adminNavItem.classList.remove('hidden');
+                adminNavItem.classList.add('flex');
+                document.getElementById('portalRoleBadge').innerText = "Admin Portal";
+            } else {
+                adminNavItem.classList.add('hidden');
+                adminNavItem.classList.remove('flex');
+                document.getElementById('portalRoleBadge').innerText = "Boardroom Booking";
+            }
+
+            switchNav('dashboard');
+            renderCalendar();
+            renderTimeSlots();
+            updateBookingBadge();
+            updateAdminBadge();
+        }
+
+        function switchNav(viewId) {
+            ['dashboard', 'my-bookings', 'profile', 'admin-panel'].forEach(v => {
+                const elem = document.getElementById(`view-${v}`);
+                if (elem) elem.classList.add('hidden');
+                
+                const navItem = document.getElementById(`nav-${v}`);
+                if (navItem) {
+                    navItem.className = "nav-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all hover:text-white hover:bg-slate-800 text-slate-400";
+                }
+            });
+
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            const activeNavItem = document.getElementById(`nav-${viewId}`);
+            if (activeNavItem) {
+                activeNavItem.className = "nav-item flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all text-white bg-tasma-navy shadow-sm";
+            }
+
+            const titles = {
+                'dashboard': 'Boardroom Reservation',
+                'my-bookings': 'My Bookings History',
+                'profile': 'Employee Profile',
+                'admin-panel': 'Admin Portal & Account Approvals'
+            };
+            document.getElementById('pageTitle').innerText = titles[viewId] || 'Dashboard';
+
+            if (viewId === 'my-bookings') renderMyBookingsTable();
+            if (viewId === 'admin-panel') renderAdminPanel();
+
+            if (window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        /* ==========================================================================
+           BOARDROOM & TIME SLOTS
+           ========================================================================== */
+        function selectBoardroom(name) {
+            selectedBoardroom = name;
+            selectedTimeSlot = null;
+
+            const cardMain = document.getElementById('card-main-boardroom');
+            const cardGlobal = document.getElementById('card-global-boardroom');
+
+            if (name === 'Main Boardroom') {
+                cardMain.className = "solid-card rounded-2xl p-5 border-2 transition-all cursor-pointer relative overflow-hidden group hover:shadow-md border-tasma-navy ring-2 ring-tasma-navy/10 bg-white dark:bg-slate-900";
+                cardGlobal.className = "solid-card rounded-2xl p-5 border-2 border-transparent transition-all cursor-pointer relative overflow-hidden group hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700";
+            } else {
+                cardGlobal.className = "solid-card rounded-2xl p-5 border-2 transition-all cursor-pointer relative overflow-hidden group hover:shadow-md border-tasma-orange ring-2 ring-tasma-orange/10 bg-white dark:bg-slate-900";
+                cardMain.className = "solid-card rounded-2xl p-5 border-2 border-transparent transition-all cursor-pointer relative overflow-hidden group hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700";
+            }
+
+            document.getElementById('activeBoardroomTag').innerText = name;
+            renderTimeSlots();
+            updateSummaryDisplay();
+        }
+
+        function renderTimeSlots() {
+            const grid = document.getElementById('timeSlotsGrid');
+            grid.innerHTML = '';
+
+            const allBookings = getBookings();
+            const activeBookings = allBookings.filter(b => 
+                b.date === selectedDate && 
+                b.boardroom === selectedBoardroom && 
+                b.status === 'Confirmed'
+            );
+
+            timeSlotsList.forEach(slot => {
+                const isBooked = activeBookings.some(b => b.startTime === slot.start);
+                const isSelected = selectedTimeSlot && selectedTimeSlot.start === slot.start;
+
+                const slotBtn = document.createElement('button');
+                slotBtn.type = 'button';
+
+                if (isBooked) {
+                    slotBtn.className = "p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/40 text-slate-400 cursor-not-allowed flex flex-col items-center justify-center gap-1 opacity-70";
+                    slotBtn.disabled = true;
+                    slotBtn.innerHTML = `
+                        <span class="text-xs font-semibold font-mono">${slot.label}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-600 flex items-center gap-1">
+                            <i class="fa-solid fa-lock text-[9px]"></i> Reserved
+                        </span>
+                    `;
+                } else if (isSelected) {
+                    slotBtn.className = "p-3 rounded-xl border-2 border-tasma-orange bg-tasma-orange text-white shadow-sm flex flex-col items-center justify-center gap-1 cursor-pointer transition-all";
+                    slotBtn.onclick = () => chooseTimeSlot(slot);
+                    slotBtn.innerHTML = `
+                        <span class="text-xs font-bold font-mono">${slot.label}</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-white/20 text-white flex items-center gap-1">
+                            <i class="fa-solid fa-check text-[9px]"></i> Selected
+                        </span>
+                    `;
+                } else {
+                    slotBtn.className = "p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-tasma-orange text-slate-700 dark:text-slate-200 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-sm";
+                    slotBtn.onclick = () => chooseTimeSlot(slot);
+                    slotBtn.innerHTML = `
+                        <span class="text-xs font-semibold font-mono">${slot.label}</span>
+                        <span class="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                            <i class="fa-solid fa-circle text-[6px]"></i> Available
+                        </span>
+                    `;
+                }
+
+                grid.appendChild(slotBtn);
+            });
+        }
+
+        function chooseTimeSlot(slot) {
+            selectedTimeSlot = slot;
+            renderTimeSlots();
+            updateSummaryDisplay();
+        }
+
+        function updateSummaryDisplay() {
+            const label = document.getElementById('selectedSlotSummary');
+            const proceedBtn = document.getElementById('btnProceedBooking');
+
+            if (selectedTimeSlot) {
+                label.innerText = `${selectedTimeSlot.label}`;
+                proceedBtn.disabled = false;
+            } else {
+                label.innerText = 'None Selected';
+                proceedBtn.disabled = true;
+            }
+        }
+
+        /* ==========================================================================
+           LIVE CALENDAR ENGINE
+           ========================================================================== */
+        function renderCalendar() {
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+
+            const year = currentCalendarDate.getFullYear();
+            const month = currentCalendarDate.getMonth();
+
+            const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+            document.getElementById('calendarMonthYear').innerText = `${monthNames[month]} ${year}`;
+
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            const totalDays = new Date(year, month + 1, 0).getDate();
+            const allBookings = getBookings().filter(b => b.status === 'Confirmed');
+
+            for (let i = 0; i < firstDayIndex; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = "h-9";
+                grid.appendChild(emptyCell);
+            }
+
+            for (let day = 1; day <= totalDays; day++) {
+                const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayBtn = document.createElement('button');
+                dayBtn.type = 'button';
+
+                const dayBookings = allBookings.filter(b => b.date === dateString);
+                const isSelected = selectedDate === dateString;
+
+                let stateClasses = "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300";
+
+                if (isSelected) {
+                    stateClasses = "bg-tasma-orange text-white font-bold shadow-sm rounded-xl";
+                } else if (dayBookings.length > 0) {
+                    stateClasses = "bg-amber-100 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 font-bold rounded-xl";
+                } else {
+                    stateClasses += " rounded-xl";
+                }
+
+                dayBtn.className = `h-9 flex flex-col items-center justify-center text-xs transition-all relative ${stateClasses}`;
+                dayBtn.onclick = () => selectCalendarDate(dateString);
+
+                dayBtn.innerHTML = `
+                    <span>${day}</span>
+                    ${dayBookings.length > 0 && !isSelected ? `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 absolute bottom-0.5"></span>` : ''}
+                `;
+
+                grid.appendChild(dayBtn);
+            }
+        }
+
+        function selectCalendarDate(dateStr) {
+            selectedDate = dateStr;
+            selectedTimeSlot = null;
+
+            const [y, m, d] = dateStr.split('-');
+            const dateObj = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+            const formatted = dateObj.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+            document.getElementById('selectedDateDisplayLabel').innerText = `Selected: ${formatted}`;
+
+            renderCalendar();
+            renderTimeSlots();
+            updateSummaryDisplay();
+        }
+
+        function changeMonth(delta) {
+            currentCalendarDate.setMonth(currentCalendarDate.getMonth() + delta);
+            renderCalendar();
+        }
+
+        function selectToday() {
+            const today = new Date();
+            currentCalendarDate = new Date(today.getFullYear(), today.getMonth(), 1);
+            const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            selectCalendarDate(dateStr);
+        }
+
+        /* ==========================================================================
+           BOOKING CREATION & MODAL CONFIRMATION
+           ========================================================================== */
+        function generateUniqueToken(dateStr, boardroom) {
+            const cleanDate = dateStr.replace(/-/g, '');
+            const boardroomCode = boardroom.includes('Main') ? 'MB' : 'GB';
+            const randomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+            return `BR-${cleanDate}-${boardroomCode}-${randomCode}`;
+        }
+
+        function openBookingConfirmationModal() {
+            if (!selectedTimeSlot) return;
+
+            const modal = document.getElementById('globalModal');
+            const content = document.getElementById('modalContent');
+
+            const [y, m, d] = selectedDate.split('-');
+            const dateObj = new Date(parseInt(y), parseInt(m) - 1, parseInt(d));
+            const formattedDate = dateObj.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
+
+            content.innerHTML = `
+                <div class="p-6 space-y-4">
+                    <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                        <div class="flex items-center gap-2">
+                            <img src="ChatGPT Image Sep 23, 2026, 02_08_10 PM_2.png" class="h-6 object-contain" alt="Tasma Logo">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-white">Confirm TASMA Booking</h3>
+                        </div>
+                        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-4 space-y-3 text-xs border border-slate-200 dark:border-slate-800">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Boardroom:</span>
+                            <span class="font-bold text-slate-900 dark:text-slate-200">${selectedBoardroom}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Scheduled Date:</span>
+                            <span class="font-bold text-slate-900 dark:text-slate-200">${formattedDate}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Time Slot:</span>
+                            <span class="font-bold text-tasma-orange font-mono">${selectedTimeSlot.label}</span>
+                        </div>
+                        <div class="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+                            <span class="text-slate-500">Reserved By:</span>
+                            <span class="font-bold text-slate-900 dark:text-slate-200">${currentUser.fullName} (${currentUser.empId})</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-3 pt-2">
+                        <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100">
+                            Cancel
+                        </button>
+                        <button onclick="confirmAndCreateBooking()" class="flex-1 py-2.5 rounded-xl bg-tasma-navy hover:bg-tasma-navyHover text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-check"></i>
+                            <span>Confirm Reservation</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            modal.classList.remove('hidden');
+        }
+
+        function confirmAndCreateBooking() {
+            const token = generateUniqueToken(selectedDate, selectedBoardroom);
+            const now = new Date();
+            const createdAtFormatted = now.toISOString().replace('T', ' ').substring(0, 16);
+
+            const newBooking = {
+                id: 'BK-' + Date.now(),
+                token: token,
+                userId: currentUser.id,
+                userName: currentUser.fullName,
+                empId: currentUser.empId,
+                email: currentUser.email,
+                boardroom: selectedBoardroom,
+                date: selectedDate,
+                startTime: selectedTimeSlot.start,
+                endTime: selectedTimeSlot.end,
+                createdAt: createdAtFormatted,
+                status: 'Confirmed'
+            };
+
+            const bookings = getBookings();
+            const doubleBooking = bookings.find(b => 
+                b.date === selectedDate && 
+                b.boardroom === selectedBoardroom && 
+                b.startTime === selectedTimeSlot.start && 
+                b.status === 'Confirmed'
+            );
+
+            if (doubleBooking) {
+                showToast('Slot already booked! Please select another time.', 'error');
+                closeModal();
+                renderTimeSlots();
+                return;
+            }
+
+            bookings.push(newBooking);
+            saveBookings(bookings);
+
+            showToast('Reservation confirmed!', 'success');
+            showSuccessPassModal(newBooking);
+
+            selectedTimeSlot = null;
+            renderTimeSlots();
+            renderCalendar();
+            updateSummaryDisplay();
+            updateBookingBadge();
+        }
+
+        function showSuccessPassModal(booking) {
+            const content = document.getElementById('modalContent');
+            
+            content.innerHTML = `
+                <div class="p-6 space-y-4 text-center">
+                    <div class="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 flex items-center justify-center mx-auto text-xl shadow-inner">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900 dark:text-white">Boardroom Pass Generated</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">TASMA Group Corporate Reservation</p>
+                    </div>
+
+                    <div id="printableConfirmation" class="bg-white dark:bg-slate-950 border-2 border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-left space-y-3 relative overflow-hidden shadow-sm">
+                        <div class="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                            <img src="ChatGPT Image Sep 23, 2026, 02_08_10 PM_2.png" class="h-8 object-contain" alt="Tasma Logo">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">Confirmed</span>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Token ID</span>
+                                <span class="font-mono text-xs font-bold text-tasma-navy dark:text-tasma-orange">${booking.token}</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Boardroom</span>
+                                <span class="font-bold text-slate-800 dark:text-slate-200">${booking.boardroom}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Date</span>
+                                <span class="font-bold text-slate-800 dark:text-slate-200">${booking.date}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Time Slot</span>
+                                <span class="font-bold text-slate-800 dark:text-slate-200">${booking.startTime} - ${booking.endTime}</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-400 block text-[10px]">Employee Name</span>
+                                <span class="font-bold text-slate-800 dark:text-slate-200">${booking.userName}</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                            <div class="text-[10px] text-slate-400">
+                                <span>Emp ID: ${booking.empId}</span><br>
+                                <span>Scan token for entrance access</span>
+                            </div>
+                            <div id="qrcode" class="bg-white p-1 rounded-lg border border-slate-200"></div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                        <button onclick="downloadPDFPass('${booking.id}')" class="flex-1 py-2.5 rounded-xl bg-tasma-navy hover:bg-tasma-navyHover text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-file-pdf text-tasma-orange"></i>
+                            <span>Download PDF Pass</span>
+                        </button>
+                        <button onclick="window.print()" class="py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-print"></i>
+                            <span>Print</span>
+                        </button>
+                        <button onclick="closeModal()" class="py-2.5 px-4 rounded-xl border border-slate-200 text-slate-500 font-bold text-xs hover:bg-slate-100">
+                            Close
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                const qrContainer = document.getElementById('qrcode');
+                if (qrContainer) {
+                    qrContainer.innerHTML = '';
+                    new QRCode(qrContainer, {
+                        text: booking.token,
+                        width: 48,
+                        height: 48,
+                        colorDark : "#001C71",
+                        colorLight : "#ffffff",
+                        correctLevel : QRCode.CorrectLevel.H
+                    });
+                }
+            }, 100);
+        }
+
+        function downloadPDFPass(bookingId) {
+            const booking = getBookings().find(b => b.id === bookingId);
+            if (!booking) return;
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFillColor(0, 28, 113);
+            doc.rect(0, 0, 210, 35, 'F');
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(16);
+            doc.setFont("helvetica", "bold");
+            doc.text("TASMA GROUP - BOARDROOM PASS", 15, 18);
+
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "normal");
+            doc.text("TASMA Group Corporate Meeting Management", 15, 26);
+
+            doc.setTextColor(0, 28, 113);
+            doc.setFontSize(12);
+            doc.setFont("helvetica", "bold");
+            doc.text(`Booking Token: ${booking.token}`, 15, 50);
+
+            doc.setLineWidth(0.5);
+            doc.setDrawColor(245, 122, 0);
+            doc.line(15, 54, 195, 54);
+
+            doc.setFontSize(10);
+            doc.setFont("helvetica", "normal");
+            doc.setTextColor(30, 41, 59);
+
+            doc.text(`Employee Name: ${booking.userName}`, 15, 68);
+            doc.text(`Employee ID: ${booking.empId}`, 15, 76);
+            doc.text(`Work Email: ${booking.email}`, 15, 84);
+
+            doc.text(`Boardroom: ${booking.boardroom}`, 110, 68);
+            doc.text(`Date: ${booking.date}`, 110, 76);
+            doc.text(`Time Slot: ${booking.startTime} - ${booking.endTime}`, 110, 84);
+
+            doc.setFillColor(255, 244, 235);
+            doc.rect(15, 95, 180, 24, 'F');
+            doc.setTextColor(245, 122, 0);
+            doc.setFont("helvetica", "bold");
+            doc.text("Status: CONFIRMED RESERVATION", 25, 107);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(9);
+            doc.setTextColor(100);
+            doc.text(`Created Date: ${booking.createdAt}`, 25, 113);
+
+            doc.text("Authorized by Tasma Group Portal. Please display token upon arrival.", 15, 138);
+
+            doc.save(`Tasma_Booking_${booking.token}.pdf`);
+            showToast('PDF confirmation downloaded!', 'info');
+        }
+
+        /* ==========================================================================
+           MY BOOKINGS TABLE
+           ========================================================================== */
+        function renderMyBookingsTable() {
+            const tbody = document.getElementById('myBookingsTableBody');
+            const emptyState = document.getElementById('emptyBookingsState');
+            const searchVal = document.getElementById('bookingSearchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('bookingStatusFilter').value;
+
+            tbody.innerHTML = '';
+
+            const allBookings = getBookings();
+            let userBookings = allBookings.filter(b => b.userId === currentUser.id);
+
+            if (statusFilter !== 'ALL') {
+                userBookings = userBookings.filter(b => b.status === statusFilter);
+            }
+            if (searchVal) {
+                userBookings = userBookings.filter(b => 
+                    b.token.toLowerCase().includes(searchVal) || 
+                    b.boardroom.toLowerCase().includes(searchVal)
+                );
+            }
+
+            if (userBookings.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            userBookings.reverse().forEach(b => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-100/50 dark:hover:bg-slate-900/40 transition-colors";
+
+                const isConfirmed = b.status === 'Confirmed';
+                const statusBadge = isConfirmed 
+                    ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Confirmed</span>`
+                    : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Cancelled</span>`;
+
+                tr.innerHTML = `
+                    <td class="px-5 py-3.5 font-mono font-bold text-tasma-navy dark:text-tasma-orange">${b.token}</td>
+                    <td class="px-5 py-3.5 font-bold text-slate-800 dark:text-slate-200">${b.boardroom}</td>
+                    <td class="px-5 py-3.5">
+                        <div class="font-semibold text-slate-800 dark:text-slate-200">${b.date}</div>
+                        <div class="text-[10px] text-slate-400 font-mono">${b.startTime} - ${b.endTime}</div>
+                    </td>
+                    <td class="px-5 py-3.5 text-slate-400 text-[11px]">${b.createdAt}</td>
+                    <td class="px-5 py-3.5">${statusBadge}</td>
+                    <td class="px-5 py-3.5 text-right space-x-1">
+                        <button onclick='viewBookingDetail(${JSON.stringify(b)})' title="View Details" class="p-1.5 rounded-lg text-slate-500 hover:text-tasma-navy hover:bg-slate-100">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                        ${isConfirmed ? `
+                            <button onclick="downloadPDFPass('${b.id}')" title="Download PDF" class="p-1.5 rounded-lg text-slate-500 hover:text-tasma-orange hover:bg-slate-100">
+                                <i class="fa-solid fa-download"></i>
+                            </button>
+                            <button onclick="cancelBooking('${b.id}')" title="Cancel Booking" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-100">
+                                <i class="fa-solid fa-ban"></i>
+                            </button>
+                        ` : ''}
+                    </td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+        }
+
+        function cancelBooking(bookingId) {
+            if (!confirm('Are you sure you want to cancel this boardroom reservation?')) return;
+
+            const bookings = getBookings();
+            const index = bookings.findIndex(b => b.id === bookingId);
+
+            if (index !== -1) {
+                bookings[index].status = 'Cancelled';
+                saveBookings(bookings);
+                showToast('Booking cancelled.', 'info');
+                renderMyBookingsTable();
+                renderTimeSlots();
+                renderCalendar();
+                updateBookingBadge();
+            }
+        }
+
+        function viewBookingDetail(booking) {
+            showSuccessPassModal(booking);
+        }
+
+        function updateBookingBadge() {
+            const count = getBookings().filter(b => b.userId === currentUser.id && b.status === 'Confirmed').length;
+            document.getElementById('navBookingCount').innerText = count;
+        }
+
+        /* ==========================================================================
+           ADMIN APPROVAL & DEPARTMENT CAPACITY CONTROLLER
+           ========================================================================== */
+        const ALL_DEPTS = ["Executive", "Engineering", "Marketing", "Human Resources", "Operations", "IT Department"];
+
+        function renderAdminPanel() {
+            if (currentUser.role !== 'admin') return;
+
+            const statsContainer = document.getElementById('departmentStatsContainer');
+            statsContainer.innerHTML = '';
+
+            ALL_DEPTS.forEach(dept => {
+                const count = getDeptUserCount(dept);
+                const isFull = count >= 3;
+
+                const card = document.createElement('div');
+                card.className = `p-3 rounded-xl border ${isFull ? 'bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800' : 'solid-card'} text-xs`;
+                card.innerHTML = `
+                    <span class="text-slate-400 block text-[10px] uppercase font-bold truncate">${dept}</span>
+                    <div class="flex items-center justify-between mt-1">
+                        <span class="font-extrabold text-sm ${isFull ? 'text-amber-600' : 'text-tasma-navy dark:text-white'}">${count} / 3 Members</span>
+                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isFull ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">${isFull ? 'FULL' : 'SLOTS OPEN'}</span>
+                    </div>
+                `;
+                statsContainer.appendChild(card);
+            });
+
+            const tbody = document.getElementById('adminUsersTableBody');
+            tbody.innerHTML = '';
+
+            const users = getUsers().filter(u => u.role !== 'admin');
+
+            users.forEach(u => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-100/50 dark:hover:bg-slate-900/40 transition-colors";
+
+                const deptCount = getDeptUserCount(u.department);
+                const canApprove = deptCount < 3 || u.status === 'approved';
+
+                let statusBadge = '';
+                if (u.status === 'approved') {
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Approved</span>`;
+                } else if (u.status === 'pending') {
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Pending</span>`;
+                } else {
+                    statusBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">Rejected</span>`;
+                }
+
+                tr.innerHTML = `
+                    <td class="px-5 py-3 font-bold text-slate-800 dark:text-slate-200">${u.fullName}</td>
+                    <td class="px-5 py-3 text-slate-500 font-mono text-[11px]">${u.empId}<br>${u.email}</td>
+                    <td class="px-5 py-3 font-semibold text-slate-700 dark:text-slate-300">${u.department}</td>
+                    <td class="px-5 py-3 text-[11px]">
+                        <span class="font-bold ${deptCount >= 3 ? 'text-amber-600' : 'text-emerald-600'}">${deptCount}/3 Users</span>
+                    </td>
+                    <td class="px-5 py-3">${statusBadge}</td>
+                    <td class="px-5 py-3 text-right space-x-1">
+                        ${u.status !== 'approved' ? `
+                            <button onclick="adminApproveUser('${u.id}')" ${!canApprove ? 'disabled' : ''} title="${!canApprove ? 'Department Max (3) Reached' : 'Approve User'}" class="px-2.5 py-1 rounded-lg bg-emerald-600 disabled:opacity-30 text-white font-bold text-[11px] hover:bg-emerald-700">
+                                Approve
+                            </button>
+                        ` : ''}
+                        ${u.status !== 'rejected' ? `
+                            <button onclick="adminRejectUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white font-bold text-[11px] hover:bg-rose-700">
+                                ${u.status === 'approved' ? 'Revoke' : 'Reject'}
+                            </button>
+                        ` : ''}
+                    </td>
+                `;
+
+                tbody.appendChild(tr);
+            });
+
+            updateAdminBadge();
+        }
+
+        function adminApproveUser(userId) {
+            const users = getUsers();
+            const u = users.find(x => x.id === userId);
+            if (!u) return;
+
+            const deptCount = getDeptUserCount(u.department);
+            if (deptCount >= 3) {
+                showToast(`Cannot approve. ${u.department} has already reached the maximum of 3 members.`, 'error');
+                return;
+            }
+
+            u.status = 'approved';
+            saveUsers(users);
+            showToast(`Account approved for ${u.fullName}`, 'success');
+            renderAdminPanel();
+        }
+
+        function adminRejectUser(userId) {
+            const users = getUsers();
+            const u = users.find(x => x.id === userId);
+            if (!u) return;
+
+            u.status = 'rejected';
+            saveUsers(users);
+            showToast(`Account rejected for ${u.fullName}`, 'info');
+            renderAdminPanel();
+        }
+
+        function updateAdminBadge() {
+            const pending = getUsers().filter(u => u.status === 'pending').length;
+            document.getElementById('navPendingCount').innerText = pending;
+        }
+
+        /* ==========================================================================
+           PROFILE & UTILITIES
+           ========================================================================== */
+        function handleSaveProfile(e) {
+            e.preventDefault();
+            const fullName = document.getElementById('profileFullName').value.trim();
+            const email = document.getElementById('profileEmail').value.trim().toLowerCase();
+
+            currentUser.fullName = fullName;
+            currentUser.email = email;
+
+            const users = getUsers();
+            const idx = users.findIndex(u => u.id === currentUser.id);
+            if (idx !== -1) {
+                users[idx] = currentUser;
+                saveUsers(users);
+            }
+
+            localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(currentUser));
+            showToast('Profile updated!', 'success');
+            launchApp();
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+
+            const icons = {
+                success: 'fa-circle-check text-emerald-500',
+                error: 'fa-triangle-exclamation text-rose-500',
+                info: 'fa-circle-info text-tasma-orange'
+            };
+
+            toast.className = "pointer-events-auto flex items-center gap-3 p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-lg text-xs text-slate-800 dark:text-slate-200 animate-fade-in";
+            toast.innerHTML = `
+                <i class="fa-solid ${icons[type] || icons.info} text-base"></i>
+                <span class="flex-1 font-semibold">${message}</span>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.parentElement) toast.remove();
+            }, 4000);
+        }
+
+        function closeModal() {
+            document.getElementById('globalModal').classList.add('hidden');
+        }
+
+        window.onload = function() {
+            initStorage();
+            const sessionData = localStorage.getItem(STORAGE_SESSION_KEY);
+            if (sessionData) {
+                try {
+                    currentUser = JSON.parse(sessionData);
+                    launchApp();
+                } catch (e) {
+                    localStorage.removeItem(STORAGE_SESSION_KEY);
+                }
+            }
+        };
+    </script>
+</body>
+</html>

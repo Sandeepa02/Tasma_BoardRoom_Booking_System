@@ -5,7 +5,7 @@ const User = require('../models/User');
 // GET /api/users - list all users (excluding sensitive password field)
 router.get('/', async (req, res) => {
     try {
-        const users = await User.find({}).select('-password').sort({ createdAt: -1 });
+        const users = await User.listAll();
         res.json(users);
     } catch (err) {
         res.status(500).json({ error: err.message });
@@ -22,14 +22,14 @@ router.post('/', async (req, res) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
-        const existing = await User.findOne({ email: normalizedEmail });
+        const existing = await User.findByEmail(normalizedEmail);
         if (existing) {
             return res.status(400).json({ error: 'Email address is already registered.' });
         }
 
         // Check department quota for employees (max 3 approved members per department)
         if (role !== 'admin') {
-            const approvedInDept = await User.countDocuments({
+            const approvedInDept = await User.count({
                 department,
                 role: 'employee',
                 status: 'approved'
@@ -42,7 +42,7 @@ router.post('/', async (req, res) => {
             }
         }
 
-        const newUser = new User({
+        const newUser = await User.create({
             id: 'USR-' + Date.now(),
             fullName: fullName.trim(),
             empId: empId.trim(),
@@ -53,11 +53,12 @@ router.post('/', async (req, res) => {
             status: status || 'approved'
         });
 
-        await newUser.save();
-        const userObj = newUser.toObject();
-        delete userObj.password;
-        res.status(201).json(userObj);
+        res.status(201).json(User.sanitize(newUser));
     } catch (err) {
+        // Handle duplicate email race condition
+        if (err && err.code === 'ER_DUP_ENTRY') {
+            return res.status(400).json({ error: 'Email address is already registered.' });
+        }
         res.status(500).json({ error: err.message });
     }
 });
@@ -72,16 +73,16 @@ router.patch('/:id/status', async (req, res) => {
             return res.status(400).json({ error: 'Invalid status value.' });
         }
 
-        const user = await User.findOne({ id });
+        const user = await User.findById(id);
         if (!user) {
             return res.status(404).json({ error: 'User not found.' });
         }
 
         if (status === 'approved') {
-            const count = await User.countDocuments({
+            const count = await User.count({
                 department: user.department,
                 status: 'approved',
-                id: { $ne: id }
+                idNe: id
             });
             if (count >= 3) {
                 return res.status(400).json({
@@ -90,9 +91,8 @@ router.patch('/:id/status', async (req, res) => {
             }
         }
 
-        user.status = status;
-        await user.save();
-        res.json({ message: `User status updated to ${status}`, user });
+        const updated = await User.updateById(id, { status });
+        res.json({ message: `User status updated to ${status}`, user: User.sanitize(updated) });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -102,23 +102,25 @@ router.patch('/:id/status', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { fullName, email, department } = req.body;
+        const { fullName, email, department, password } = req.body;
 
-        const user = await User.findOne({ id });
+        const user = await User.findById(id);
         if (!user) {
             return res.status(404).json({ error: 'User not found.' });
         }
 
-        if (fullName) user.fullName = fullName.trim();
-        if (email) user.email = email.trim().toLowerCase();
-        if (department) user.department = department;
-        if (req.body.password) user.password = req.body.password;
+        const updates = {};
+        if (fullName) updates.fullName = fullName.trim();
+        if (email) updates.email = email.trim().toLowerCase();
+        if (department) updates.department = department;
+        if (password) updates.password = password;
 
-        await user.save();
-        const userObj = user.toObject();
-        delete userObj.password;
-        res.json({ message: 'Profile updated successfully', user: userObj });
+        const updated = await User.updateById(id, updates);
+        res.json({ message: 'Profile updated successfully', user: User.sanitize(updated) });
     } catch (err) {
+        if (err && err.code === 'ER_DUP_ENTRY') {
+            return res.status(400).json({ error: 'Email address is already registered.' });
+        }
         res.status(500).json({ error: err.message });
     }
 });

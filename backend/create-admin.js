@@ -1,12 +1,6 @@
-const dns = require('dns');
-try {
-    dns.setServers(['8.8.8.8', '8.8.4.4', '1.1.1.1']);
-} catch (e) {}
-
 require('dotenv').config();
 const readline = require('readline');
-const mongoose = require('mongoose');
-const connectDB = require('./config/db');
+const { initDB, pool } = require('./config/db');
 const User = require('./models/User');
 
 function ask(rl, query, defaultValue) {
@@ -20,10 +14,10 @@ function ask(rl, query, defaultValue) {
 
 async function main() {
     console.log('==============================================');
-    console.log('🛡️  TASMA Boardroom - Administrator Setup CLI');
+    console.log('🛠️  TASMA Boardroom - Administrator Setup CLI');
     console.log('==============================================\n');
 
-    await connectDB();
+    await initDB();
 
     const args = process.argv.slice(2);
     let email, password, fullName, empId, department;
@@ -65,16 +59,17 @@ async function main() {
     }
 
     try {
-        let admin = await User.findOne({ email: normalizedEmail });
+        let admin = await User.findByEmail(normalizedEmail);
 
         if (admin) {
-            admin.password = password;
-            admin.fullName = fullName;
-            admin.empId = empId;
-            admin.department = department;
-            admin.role = 'admin';
-            admin.status = 'approved';
-            await admin.save();
+            admin = await User.updateById(admin.id, {
+                password,
+                fullName,
+                empId,
+                department,
+                role: 'admin',
+                status: 'approved'
+            });
             console.log(`\n✅ Updated existing Admin account: ${normalizedEmail}`);
         } else {
             admin = await User.create({
@@ -87,7 +82,7 @@ async function main() {
                 role: 'admin',
                 status: 'approved'
             });
-            console.log(`\n🎉 Created new Administrator account: ${normalizedEmail}`);
+            console.log(`\n✅ Created new Administrator account: ${normalizedEmail}`);
         }
 
         console.log('----------------------------------------------');
@@ -96,13 +91,13 @@ async function main() {
         console.log(`🆔 Emp ID:     ${admin.empId}`);
         console.log(`🏢 Department: ${admin.department}`);
         console.log(`🔑 Role:       ${admin.role}`);
-        console.log(`✨ Status:     ${admin.status}`);
+        console.log(`✔ Status:      ${admin.status}`);
         console.log('----------------------------------------------');
         console.log('You can now log in using the Admin Portal on the website.\n');
     } catch (err) {
         console.error('❌ Failed to create/update administrator:', err.message);
     } finally {
-        await mongoose.disconnect();
+        await pool.end();
         process.exit(0);
     }
 }

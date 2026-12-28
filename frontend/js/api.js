@@ -1,7 +1,5 @@
 // API bridge connecting frontend to the Express + MongoDB backend
-const API_BASE = window.location.port === '5000'
-    ? '/api'
-    : 'http://localhost:5000/api';
+const API_BASE = '/api';
 
 const api = {
     // Check if the backend server is reachable

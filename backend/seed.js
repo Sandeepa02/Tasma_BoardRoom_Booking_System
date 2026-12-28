@@ -4,28 +4,24 @@ const Booking = require('./models/Booking');
 const seedData = async () => {
     try {
         // 1. Clean up legacy demo accounts if they were previously inserted
-        const removedDemoUsers = await User.deleteMany({
-            $or: [
-                { email: { $in: ['john@company.com', 'sarah@company.com'] } },
-                { id: { $in: ['USR-001', 'USR-002'] } }
-            ]
+        const removedDemoUsers = await User.removeByEmailsOrIds({
+            emails: ['john@company.com', 'sarah@company.com'],
+            ids: ['USR-001', 'USR-002']
         });
-        if (removedDemoUsers.deletedCount > 0) {
-            console.log(`🧹 Removed ${removedDemoUsers.deletedCount} demo user account(s) from database`);
+        if (removedDemoUsers > 0) {
+            console.log(`🧹 Removed ${removedDemoUsers} demo user account(s) from database`);
         }
 
         // 2. Clean up legacy demo bookings if previously inserted
-        const removedDemoBookings = await Booking.deleteMany({
-            $or: [
-                { id: 'BK-1001' },
-                { token: 'BR-20260925-MB-A7F92K' }
-            ]
+        const removedDemoBookings = await Booking.removeByIdsOrTokens({
+            ids: ['BK-1001'],
+            tokens: ['BR-20260925-MB-A7F92K']
         });
-        if (removedDemoBookings.deletedCount > 0) {
-            console.log(`🧹 Removed ${removedDemoBookings.deletedCount} demo booking(s) from database`);
+        if (removedDemoBookings > 0) {
+            console.log(`🧹 Removed ${removedDemoBookings} demo booking(s) from database`);
         }
 
-        // 3. Ensure configured Administrator accounts exist in MongoDB
+        // 3. Ensure configured Administrator accounts exist in MySQL
         const rawAdminEmails = process.env.ADMIN_EMAIL || 'admin@tasmagroup.com';
         const adminEmails = rawAdminEmails.split(/[,;]/).map(e => e.trim().toLowerCase()).filter(Boolean);
         const adminPasswords = (process.env.ADMIN_PASSWORD || 'admin123').split(/[,;]/).map(p => p.trim());
@@ -40,7 +36,7 @@ const seedData = async () => {
             const empId = adminEmpIds[i] || `ADM-00${i + 1}`;
             const department = adminDepts[i] || adminDepts[0] || 'IT Department';
 
-            let admin = await User.findOne({ email });
+            let admin = await User.findByEmail(email);
             if (!admin) {
                 await User.create({
                     id: `USR-ADMIN-${i + 1}`,
@@ -52,24 +48,23 @@ const seedData = async () => {
                     role: 'admin',
                     status: 'approved'
                 });
-                console.log(`👑 Initialized Administrator account: ${email}`);
+                console.log(`👤 Initialized Administrator account: ${email}`);
             } else {
-                let updated = false;
-                if (admin.role !== 'admin') { admin.role = 'admin'; updated = true; }
-                if (admin.status !== 'approved') { admin.status = 'approved'; updated = true; }
-                if (fullName && admin.fullName !== fullName) { admin.fullName = fullName; updated = true; }
-                if (empId && admin.empId !== empId) { admin.empId = empId; updated = true; }
-                if (department && admin.department !== department) { admin.department = department; updated = true; }
+                const updates = {};
+                if (admin.role !== 'admin') updates.role = 'admin';
+                if (admin.status !== 'approved') updates.status = 'approved';
+                if (fullName && admin.fullName !== fullName) updates.fullName = fullName;
+                if (empId && admin.empId !== empId) updates.empId = empId;
+                if (department && admin.department !== department) updates.department = department;
 
-                const isMatch = await admin.comparePassword(password);
+                const isMatch = await User.comparePassword(password, admin.password);
                 if (!isMatch) {
-                    admin.password = password;
-                    updated = true;
+                    updates.password = password;
                 }
 
-                if (updated) {
-                    await admin.save();
-                    console.log(`👑 Synchronized Administrator account: ${email}`);
+                if (Object.keys(updates).length > 0) {
+                    await User.updateById(admin.id, updates);
+                    console.log(`👤 Synchronized Administrator account: ${email}`);
                 } else {
                     console.log(`✅ Administrator verified in database: ${email}`);
                 }

@@ -3,6 +3,48 @@ const STORAGE_USERS_KEY = 'tasma_br_users_v5';
 const STORAGE_BOOKINGS_KEY = 'tasma_br_bookings_v5';
 const STORAGE_SESSION_KEY = 'tasma_br_session_v5';
 
+// Map legacy/short department values to the names used by the admin panel and form.
+const DEPARTMENT_ALIASES = {
+    cooperate: 'Co-operate',
+    admin: 'Admin Department',
+    admindepartment: 'Admin Department',
+    marketing: 'Marketing Department',
+    marketingdepartment: 'Marketing Department',
+    credit: 'Credit Department',
+    creditdepartment: 'Credit Department',
+    hr: 'HR Department',
+    hrdepartment: 'HR Department',
+    operation: 'Operations Department',
+    operations: 'Operations Department',
+    operationsdepartment: 'Operations Department',
+    finance: 'Finance Department',
+    financedepartment: 'Finance Department',
+    procurement: 'Procurement Department',
+    procurementdepartment: 'Procurement Department',
+    logistic: 'Logistic Department',
+    logistics: 'Logistic Department',
+    logisticdepartment: 'Logistic Department',
+    logisticsdepartment: 'Logistic Department',
+    global: 'Global Department',
+    globaldepartment: 'Global Department',
+    audit: 'Audit Department',
+    auditdepartment: 'Audit Department',
+    it: 'IT Department',
+    itdepartment: 'IT Department',
+    temporary: 'Temporary Poll',
+    tempory: 'Temporary Poll',
+    temporarypoll: 'Temporary Poll',
+    temporarypool: 'Temporary Poll'
+};
+
+function normalizeDepartmentName(value) {
+    if (value === null || value === undefined) return value;
+    const trimmed = String(value).trim();
+    if (!trimmed) return trimmed;
+    const key = trimmed.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return DEPARTMENT_ALIASES[key] || trimmed;
+}
+
 // Real database mode - no hardcoded demo accounts or dummy bookings
 const defaultUsers = [];
 const defaultBookings = [];
@@ -49,7 +91,11 @@ function initStorage() {
 }
 
 function getUsers() {
-    return JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
+    const users = JSON.parse(localStorage.getItem(STORAGE_USERS_KEY) || '[]');
+    return users.map(user => ({
+        ...user,
+        department: normalizeDepartmentName(user.department)
+    }));
 }
 
 function saveUsers(users) {
@@ -64,8 +110,13 @@ function saveBookings(bookings) {
     localStorage.setItem(STORAGE_BOOKINGS_KEY, JSON.stringify(bookings));
 }
 
-/* Check count of approved users per dept */
+/* Check count of approved employees per dept (admins do not consume quota slots) */
 function getDeptUserCount(deptName) {
+    const target = normalizeDepartmentName(deptName);
     const users = getUsers();
-    return users.filter(u => u.department === deptName && u.status === 'approved').length;
+    return users.filter(u =>
+        u.role !== 'admin' &&
+        u.status === 'approved' &&
+        normalizeDepartmentName(u.department) === target
+    ).length;
 }
